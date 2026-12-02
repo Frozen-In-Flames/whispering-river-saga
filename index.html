@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whispering River Saga</title>
+<style>
+  :root { --river:#7fb3c8; --deep:#12303f; --mist:#e8f1f4; --gold:#d9a441; --ink:#1c2b33; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Georgia, "Times New Roman", serif; background: linear-gradient(180deg,#0e2a38 0%,#1d4a5e 55%,#2c6478 100%); color:var(--mist); min-height:100vh; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 18px 64px; }
+  h1 { font-size: 2rem; margin: 0.2em 0 0.1em; font-weight: normal; letter-spacing: 0.02em; }
+  h2 { font-weight: normal; font-size: 1.3rem; margin-top: 1.6em; }
+  .sub { color:#bcd6de; font-style: italic; }
+  .safety { border:1px solid rgba(232,241,244,.55); border-radius:8px; padding:10px 14px; font-size:0.92rem; line-height:1.5; margin: 18px 0; background: rgba(255,255,255,.06); }
+  .card { background: rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.16); border-radius:12px; padding:18px; margin:16px 0; }
+  label { display:block; margin: 10px 0 4px; font-size:0.95rem; }
+  input[type=text], textarea { width:100%; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.92); color:#12303f; font-size:1rem; font-family: inherit; }
+  button { font-family: inherit; font-size:1rem; padding:11px 20px; border-radius:999px; border:1px solid rgba(255,255,255,.4); background: var(--gold); color:#241a05; cursor:pointer; margin: 6px 6px 6px 0; }
+  button.secondary { background: transparent; color: var(--mist); }
+  button:disabled { opacity:.45; cursor: default; }
+  .presets { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+  .preset { border:1px solid rgba(255,255,255,.35); border-radius:999px; padding:8px 14px; background: rgba(255,255,255,.08); color:var(--mist); font-size:0.92rem; cursor:pointer; }
+  .preset[aria-pressed="true"] { background: var(--gold); color:#241a05; border-color: var(--gold); }
+  .hidden { display:none !important; }
+  #pacerWrap { text-align:center; margin: 26px 0 10px; }
+  #pacer { width:190px; height:190px; margin:0 auto; border-radius:50%; border:2px solid rgba(232,241,244,.7); background: radial-gradient(circle at 50% 40%, rgba(217,164,65,.35), rgba(127,179,200,.25)); transition: transform 1s ease-in-out; display:flex; align-items:center; justify-content:center; }
+  #pacerLabel { font-size:1.25rem; }
+  #pacerHint { margin-top:10px; color:#bcd6de; font-style: italic; }
+  #segTitle { text-align:center; font-size:1.4rem; margin: 14px 0 4px; }
+  #segCue { text-align:center; font-size:1.05rem; line-height:1.6; color:#dcebf0; min-height: 3.2em; }
+  #clock { text-align:center; font-size:1.1rem; letter-spacing:.08em; margin: 8px 0; }
+  .row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .row label { margin:0; }
+  input[type=range] { flex:1; min-width: 140px; }
+  .logEntry { border-bottom:1px solid rgba(255,255,255,.18); padding:8px 0; font-size:0.95rem; line-height:1.5; }
+  .logEntry:last-child { border-bottom: none; }
+  .small { font-size:0.88rem; color:#bcd6de; }
+  .status { font-style: italic; color:#bcd6de; min-height:1.2em; }
+  kbd { background: rgba(255,255,255,.15); border-radius:4px; padding: 1px 6px; }
+  footer { margin-top: 40px; font-size:0.88rem; color:#bcd6de; line-height:1.6; }
+</style>
+</head>
+<body>
+<main id="app">
+  <h1>Whispering River Saga</h1>
+  <p class="sub">A three minute timed audio protocol. Describe your weather, press play, listen.</p>
+  <p class="safety" data-safety>Whispering River Saga is a relaxation timer, not a medical device. It diagnoses nothing, treats nothing, and claims no effect on any condition. If you feel unwell, stop the session and seek care from a qualified professional.</p>
+
+  <!-- Screen 1: scene builder -->
+  <section id="screen-setup" aria-label="Build your scene">
+    <div class="card">
+      <h2>1. Describe your weather</h2>
+      <p>Describe the mood as if it were weather in a strange world. The strangeness is the point. It gives your attention somewhere new to stand.</p>
+      <label for="weatherInput">Your weather (your own words)</label>
+      <input type="text" id="weatherInput" maxlength="140" placeholder="e.g. lightning made of bubble wrap over a neon desert" autocomplete="off">
+      <p class="small">Or pick a preset scene:</p>
+      <div class="presets" id="presets" role="group" aria-label="Preset weather scenes"></div>
+      <p class="small">Your weather sets the backdrop words and colours for this session, and it is stored with the session log.</p>
+    </div>
+
+    <div class="card">
+      <h2>2. Your voice, if you want it</h2>
+      <p>The built-in voice reads each cue aloud. You can also record the saga in your own voice and play a session back with your recording. Recording never starts on its own. It starts only when you press record, and it records only your guided narration for your own playback. It is not voice cloning or singing synthesis.</p>
+      <div class="row">
+        <button id="btnRecord" type="button">Record my narration</button>
+        <button id="btnStopRecord" type="button" class="secondary hidden">Stop recording</button>
+        <button id="btnDeleteVoice" type="button" class="secondary hidden">Use the built-in voice again</button>
+      </div>
+      <p class="status" id="voiceStatus">Built-in voice is in use.</p>
+    </div>
+
+    <div class="card">
+      <h2>3. Run the saga</h2>
+      <p>Lie down or recline, headphones on, eyes closed if that feels comfortable. Three minutes, seven parts. Let each breath be small. Nothing here is forced.</p>
+      <button id="btnStart" type="button">Begin the three minute saga</button>
+      <p class="small">Keyboard: press <kbd>Space</kbd> to pause or resume during a session, <kbd>E</kbd> to end early.</p>
+    </div>
+
+    <div class="card">
+      <h2>Session log</h2>
+      <p class="small">Stored only in this browser, on this device. No account, no server, no analytics.</p>
+      <div id="logList"><p class="small">No sessions logged yet.</p></div>
+      <div class="row">
+        <button id="btnExportJson" type="button" class="secondary">Export log as JSON</button>
+        <button id="btnExportText" type="button" class="secondary">Export log as text</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 2: session -->
+  <section id="screen-session" class="hidden" aria-label="Session in progress">
+    <p class="safety" data-safety>Whispering River Saga is a relaxation timer, not a medical device. It diagnoses nothing, treats nothing, and claims no effect on any condition.</p>
+    <p id="clock" aria-live="off">0:00 / 3:00</p>
+    <div id="pacerWrap">
+      <div id="pacer"><span id="pacerLabel">Ready</span></div>
+      <p id="pacerHint">Let the breath be small. Nothing here is forced.</p>
+    </div>
+    <p id="segTitle"></p>
+    <p id="segCue"></p>
+    <p class="small" style="text-align:center" id="weatherEcho"></p>
+    <div class="card">
+      <div class="row">
+        <button id="btnPause" type="button">Pause</button>
+        <button id="btnEndEarly" type="button" class="secondary">End early, gently</button>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label for="droneVolume">Drone volume</label>
+        <input type="range" id="droneVolume" min="0" max="100" value="50">
+        <button id="btnMute" type="button" class="secondary">Mute drone</button>
+      </div>
+      <p class="small">The drone bed is a constant sound. It never pulses or beats. <span id="humNote"></span></p>
+    </div>
+  </section>
+
+  <!-- Screen 3: after session -->
+  <section id="screen-after" class="hidden" aria-label="After the session">
+    <p class="safety" data-safety>Whispering River Saga is a relaxation timer, not a medical device. It diagnoses nothing, treats nothing, and claims no effect on any condition.</p>
+    <div class="card">
+      <h2 id="afterTitle">The river settles</h2>
+      <p id="afterText">Breathing returns to its normal rhythm, carrying the ease of the river.</p>
+      <p>Before you move on, a small anchor for later. Two keywords are enough, for example "warm river, chest soft". A small physical cue can help too: fingertips together, or one hand over the chest.</p>
+      <label for="keywordsInput">One or two keywords from this session</label>
+      <input type="text" id="keywordsInput" maxlength="80" placeholder="e.g. warm river, chest soft" autocomplete="off">
+      <div class="row">
+        <button id="btnSaveEntry" type="button">Save to my session log</button>
+        <button id="btnSkipSave" type="button" class="secondary">Skip, do not log</button>
+      </div>
+      <p class="status" id="afterStatus"></p>
+    </div>
+    <button id="btnAgain" type="button" class="secondary">Back to the river</button>
+  </section>
+
+  <footer>
+    <p>Whispering River Saga implements the three minute protocol from Aries Hilton, The Astral Gateway, edition 390, as a timed audio app: seven timed parts, breath pacing with a longer exhale than inhale, humming cues on the exhale, a constant drone bed, mood-as-weather scene building, and local session logging. The build proves the mechanism runs faithfully. It does not prove any outcome. The outcome claims in the source article are unmeasured, and this app repeats none of them as fact.</p>
+    <p>Your sessions and recordings stay in this browser. Clearing browser data clears them.</p>
+  </footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ------------------------------------------------------------------ */
+  /* Data: the seven timed parts of the protocol, as data, not prose.    */
+  /* Times are seconds from the start of the session.                    */
+  /* ------------------------------------------------------------------ */
+  var SEGMENTS = [
+    { id: 1, start: 0, end: 20, title: "Notice the body",
+      cue: "Shoulders drop. Jaw loosens. Arms rest softly. A small inhale through the mouth, a soft exhale through pursed lips.",
+      hum: false, paced: true },
+    { id: 2, start: 20, end: 50, title: "The river",
+      cue: "Imagine the river. Silver leaves spiral on still water. Inhale draws the river's calm into the chest. Exhale carries away tightness in back and shoulders. The jaw softens with each breath.",
+      hum: false, paced: true },
+    { id: 3, start: 50, end: 80, title: "The hum",
+      cue: "A soft hum on the exhale, like the river whispering through stones. Gentle enough to vibrate the chest and head softly. Let the head tilt slightly side to side, if that feels natural.",
+      hum: true, paced: true },
+    { id: 4, start: 80, end: 110, title: "The mist",
+      cue: "Mist swirls around the sinuses and throat. Small, gentle inhales through the mouth. Each exhale carries away blockage or heaviness. If pressure builds, pause for a small swallow and return to gentle breathing. No forcing.",
+      hum: false, paced: true },
+    { id: 5, start: 110, end: 140, title: "The golden bird",
+      cue: "A golden bird flutters over the river. Inhale brushes warmth along the temples. Exhale loosens back and chest further. The ringing blends into the river's hum.",
+      hum: false, paced: true },
+    { id: 6, start: 140, end: 170, title: "Ripples",
+      cue: "Arms, jaw, and back completely soften. Keep humming softly if it feels good, or just breathe normally. Each breath is a ripple. Each exhale is a gentle wave.",
+      hum: true, paced: true },
+    { id: 7, start: 170, end: 180, title: "Settling",
+      cue: "The river sound fades. The mist thins. The golden bird settles in the trees. Breathing returns to its normal rhythm, carrying the ease of the river.",
+      hum: false, paced: false }
+  ];
+  var SESSION_LENGTH = 180;
+
+  /* Breath pacer: inhale 4 seconds, exhale 6 seconds. Exhale is longer
+     than inhale in every paced part, per the protocol. */
+  var PACER = { inhaleSeconds: 4, exhaleSeconds: 6 };
+  PACER.cycleSeconds = PACER.inhaleSeconds + PACER.exhaleSeconds;
+
+  var WEATHER_PRESETS = [
+    "lightning made of bubble wrap over a neon desert",
+    "rain falling through a particle accelerator",
+    "a low-pressure basin in the middle of a collider",
+    "mist over a still river"
+  ];
+
+  /* ------------------------------------------------------------------ */
+  /* Pure engine: segment lookup, pacer phase, log entries.              */
+  /* ------------------------------------------------------------------ */
+  function segmentAt(tSeconds) {
+    if (tSeconds < 0) tSeconds = 0;
+    if (tSeconds >= SESSION_LENGTH) return SEGMENTS[SEGMENTS.length - 1];
+    for (var i = 0; i < SEGMENTS.length; i++) {
+      if (tSeconds >= SEGMENTS[i].start && tSeconds < SEGMENTS[i].end) return SEGMENTS[i];
+    }
+    return SEGMENTS[SEGMENTS.length - 1];
+  }
+
+  function pacerPhase(tSeconds) {
+    var seg = segmentAt(tSeconds);
+    if (!seg.paced) return { phase: "rest", label: "Breathe normally", progress: 0, segmentId: seg.id };
+    var within = tSeconds - seg.start;
+    var pos = within % PACER.cycleSeconds;
+    if (pos < PACER.inhaleSeconds) {
+      return { phase: "inhale", label: "Inhale", progress: pos / PACER.inhaleSeconds, segmentId: seg.id };
+    }
+    var exPos = pos - PACER.inhaleSeconds;
+    return { phase: "exhale", label: "Exhale", progress: exPos / PACER.exhaleSeconds, segmentId: seg.id };
+  }
+
+  function buildLogEntry(opts) {
+    return {
+      id: "wrs-" + Date.now() + "-" + Math.floor(Math.random() * 10000),
+      date: opts.date || new Date().toISOString(),
+      durationSeconds: opts.durationSeconds,
+      complete: !!opts.complete,
+      weather: opts.weather || "",
+      humUsed: !!opts.humUsed,
+      keywords: (opts.keywords || []).slice(0, 2)
+    };
+  }
+
+  function exportLogAsJson(entries) {
+    return JSON.stringify({ app: "whispering-river-saga", version: 1, entries: entries }, null, 2);
+  }
+
+  function exportLogAsText(entries) {
+    var lines = ["Whispering River Saga session log", ""];
+    entries.forEach(function (e, i) {
+      lines.push((i + 1) + ". " + e.date + "  " + (e.complete ? "complete" : "partial") +
+        "  " + e.durationSeconds + "s  weather: " + (e.weather || "(none)") +
+        "  keywords: " + (e.keywords.join(", ") || "(none)"));
+    });
+    return lines.join("\n") + "\n";
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Session engine: clock-injectable, so tests can drive it exactly.    */
+  /* ------------------------------------------------------------------ */
+  function SagaEngine(opts) {
+    opts = opts || {};
+    this.clock = opts.clock || function () { return Date.now(); };
+    this.onEvent = opts.onEvent || function () {};
+    this.state = "idle"; /* idle | running | paused | done */
+    this.weather = "";
+    this.startedAtMs = 0;
+    this.elapsedBeforePauseMs = 0;
+    this.pausedAtMs = 0;
+    this.lastSegmentId = 0;
+    this.humUsed = false;
+  }
+  SagaEngine.prototype.elapsedSeconds = function () {
+    if (this.state === "idle") return 0;
+    if (this.state === "paused") return this.elapsedBeforePauseMs / 1000;
+    return (this.clock() - this.startedAtMs) / 1000;
+  };
+  SagaEngine.prototype.start = function (weather) {
+    this.weather = weather || "";
+    this.startedAtMs = this.clock();
+    this.elapsedBeforePauseMs = 0;
+    this.state = "running";
+    this.lastSegmentId = 0;
+    this.humUsed = false;
+    this.tick();
+  };
+  SagaEngine.prototype.tick = function () {
+    if (this.state !== "running") return;
+    var t = this.elapsedSeconds();
+    if (t >= SESSION_LENGTH) { this.finish(); return; }
+    var seg = segmentAt(t);
+    if (seg.id !== this.lastSegmentId) {
+      this.lastSegmentId = seg.id;
+      this.onEvent({ type: "segment", segment: seg, atSeconds: t });
+    }
+    var phase = pacerPhase(t);
+    if (seg.hum && phase.phase === "exhale") this.humUsed = true;
+    this.onEvent({ type: "tick", atSeconds: t, segment: seg, phase: phase });
+  };
+  SagaEngine.prototype.pause = function () {
+    if (this.state !== "running") return false;
+    this.elapsedBeforePauseMs = this.clock() - this.startedAtMs;
+    this.pausedAtMs = this.clock();
+    this.state = "paused";
+    this.onEvent({ type: "pause", atSeconds: this.elapsedSeconds() });
+    return true;
+  };
+  SagaEngine.prototype.resume = function () {
+    if (this.state !== "paused") return false;
+    this.startedAtMs = this.clock() - this.elapsedBeforePauseMs;
+    this.state = "running";
+    this.onEvent({ type: "resume", atSeconds: this.elapsedSeconds() });
+    this.tick();
+    return true;
+  };
+  SagaEngine.prototype.endEarly = function () {
+    if (this.state !== "running" && this.state !== "paused") return null;
+    var entry = buildLogEntry({
+      durationSeconds: Math.round(this.elapsedSeconds()),
+      complete: false, weather: this.weather, humUsed: this.humUsed, keywords: []
+    });
+    this.state = "done";
+    this.onEvent({ type: "early-exit", atSeconds: this.elapsedSeconds(), entry: entry });
+    return entry;
+  };
+  SagaEngine.prototype.finish = function () {
+    if (this.state === "done") return null;
+    var entry = buildLogEntry({
+      durationSeconds: SESSION_LENGTH,
+      complete: true, weather: this.weather, humUsed: this.humUsed, keywords: []
+    });
+    this.state = "done";
+    this.onEvent({ type: "finish", atSeconds: SESSION_LENGTH, entry: entry });
+    return entry;
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Drone bed: constant by construction. Two low sine tones plus       */
+  /* low-pass filtered noise, all through one master gain. The only     */
+  /* gain automation is a fade in at the start and a fade out at the    */
+  /* end. There is no LFO, no pulsing, no beat anywhere in this graph.  */
+  /* ------------------------------------------------------------------ */
+  function createDrone(audioCtx, destination, volume) {
+    var master = audioCtx.createGain();
+    master.gain.value = 0;
+    master.connect(destination);
+
+    var tone1 = audioCtx.createOscillator();
+    tone1.type = "sine"; tone1.frequency.value = 55;
+    var tone1Gain = audioCtx.createGain(); tone1Gain.gain.value = 0.5;
+    tone1.connect(tone1Gain); tone1Gain.connect(master);
+
+    var tone2 = audioCtx.createOscillator();
+    tone2.type = "sine"; tone2.frequency.value = 110;
+    var tone2Gain = audioCtx.createGain(); tone2Gain.gain.value = 0.18;
+    tone2.connect(tone2Gain); tone2Gain.connect(master);
+
+    var len = audioCtx.sampleRate * 2;
+    var buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    var data = buffer.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    var noise = audioCtx.createBufferSource();
+    noise.buffer = buffer; noise.loop = true;
+    var filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass"; filter.frequency.value = 400;
+    var noiseGain = audioCtx.createGain(); noiseGain.gain.value = 0.12;
+    noise.connect(filter); filter.connect(noiseGain); noiseGain.connect(master);
+
+    var now = audioCtx.currentTime;
+    master.gain.linearRampToValueAtTime(volume, now + 3);
+    tone1.start(now); tone2.start(now); noise.start(now);
+
+    return {
+      setVolume: function (v) { master.gain.linearRampToValueAtTime(v, audioCtx.currentTime + 0.3); },
+      stop: function () {
+        var t = audioCtx.currentTime;
+        master.gain.cancelScheduledValues(t);
+        master.gain.setValueAtTime(master.gain.value, t);
+        master.gain.linearRampToValueAtTime(0, t + 2);
+        var stopAt = t + 2.2;
+        try { tone1.stop(stopAt); tone2.stop(stopAt); noise.stop(stopAt); } catch (e) { /* already stopped */ }
+      },
+      _nodes: { master: master, tone1: tone1, tone2: tone2, noise: noise }
+    };
+  }
+
+  /* Hum cue: a soft sine tone that sounds only while the user is meant
+     to hum, on the exhale of a hum part. It follows the pacer, it never
+     runs on its own, and it never touches the drone bed. */
+  function createHum(audioCtx, destination) {
+    var osc = audioCtx.createOscillator();
+    osc.type = "sine"; osc.frequency.value = 174;
+    var gain = audioCtx.createGain(); gain.gain.value = 0;
+    osc.connect(gain); gain.connect(destination);
+    osc.start();
+    var on = false;
+    return {
+      setOn: function (wantOn, volume) {
+        if (wantOn === on) return;
+        on = wantOn;
+        var t = audioCtx.currentTime;
+        gain.gain.cancelScheduledValues(t);
+        gain.gain.setValueAtTime(gain.gain.value, t);
+        gain.gain.linearRampToValueAtTime(wantOn ? (volume || 0.15) : 0, t + 0.8);
+      },
+      stop: function () { try { osc.stop(); } catch (e) { /* already stopped */ } }
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Narration: built-in spoken cues, or the user's own recording.      */
+  /* The recording path never starts by itself. It starts only from an  */
+  /* explicit press of the record button, and it records only the       */
+  /* user's guided narration for personal playback. It is not voice     */
+  /* cloning and it is not singing synthesis.                           */
+  /* ------------------------------------------------------------------ */
+  var NarrationStore = {
+    _memory: null, /* in-memory fallback when IndexedDB is unavailable */
+    _dbPromise: null,
+    _db: function () {
+      if (typeof indexedDB === "undefined") return Promise.resolve(null);
+      if (this._dbPromise) return this._dbPromise;
+      var self = this;
+      this._dbPromise = new Promise(function (resolve) {
+        var req;
+        try { req = indexedDB.open("whispering-river-saga", 1); }
+        catch (e) { resolve(null); return; }
+        req.onupgradeneeded = function () {
+          if (!req.result.objectStoreNames.contains("narration")) {
+            req.result.createObjectStore("narration");
+          }
+        };
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { resolve(null); };
+      });
+      return this._dbPromise;
+    },
+    save: function (blob) {
+      var self = this;
+      return this._db().then(function (db) {
+        if (!db) { self._memory = blob; return true; }
+        return new Promise(function (resolve) {
+          var tx = db.transaction("narration", "readwrite");
+          tx.objectStore("narration").put(blob, "own-narration");
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { resolve(false); };
+        });
+      });
+    },
+    load: function () {
+      var self = this;
+      return this._db().then(function (db) {
+        if (!db) return self._memory;
+        return new Promise(function (resolve) {
+          var tx = db.transaction("narration", "readonly");
+          var req = tx.objectStore("narration").get("own-narration");
+          req.onsuccess = function () { resolve(req.result || null); };
+          req.onerror = function () { resolve(null); };
+        });
+      });
+    },
+    remove: function () {
+      var self = this;
+      return this._db().then(function (db) {
+        self._memory = null;
+        if (!db) return true;
+        return new Promise(function (resolve) {
+          var tx = db.transaction("narration", "readwrite");
+          tx.objectStore("narration").delete("own-narration");
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { resolve(false); };
+        });
+      });
+    }
+  };
+
+  /* Recorder state machine. start() is called only from the record
+     button handler, never from session start or page load. */
+  function VoiceRecorder(opts) {
+    opts = opts || {};
+    this.getUserMedia = opts.getUserMedia || (typeof navigator !== "undefined" && navigator.mediaDevices ? navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices) : null);
+    this.MediaRecorderCtor = opts.MediaRecorderCtor || (typeof MediaRecorder !== "undefined" ? MediaRecorder : null);
+    this.onSaved = opts.onSaved || function () {};
+    this.state = "idle"; /* idle | recording */
+    this._recorder = null;
+    this._stream = null;
+    this._chunks = [];
+  }
+  VoiceRecorder.prototype.start = function () {
+    var self = this;
+    if (this.state !== "idle") return Promise.resolve(false);
+    if (!this.getUserMedia || !this.MediaRecorderCtor) return Promise.resolve(false);
+    return this.getUserMedia({ audio: true }).then(function (stream) {
+      self._stream = stream;
+      self._chunks = [];
+      var rec = new self.MediaRecorderCtor(stream);
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) self._chunks.push(e.data); };
+      rec.onstop = function () {
+        var blob = new Blob(self._chunks, { type: rec.mimeType || "audio/webm" });
+        self._chunks = [];
+        if (self._stream) { self._stream.getTracks().forEach(function (t) { t.stop(); }); self._stream = null; }
+        self.state = "idle";
+        NarrationStore.save(blob).then(function () { self.onSaved(true); });
+      };
+      self._recorder = rec;
+      rec.start();
+      self.state = "recording";
+      return true;
+    }).catch(function () { self.state = "idle"; return false; });
+  };
+  VoiceRecorder.prototype.stop = function () {
+    if (this.state !== "recording" || !this._recorder) return false;
+    this._recorder.stop();
+    return true;
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Session log storage (localStorage, in-memory fallback for tests).   */
+  /* ------------------------------------------------------------------ */
+  var LogStore = {
+    key: "wrs-sessions",
+    _memory: [],
+    _backend: function () {
+      try { if (typeof localStorage !== "undefined") { localStorage.getItem("__wrs_probe__"); return localStorage; } } catch (e) { /* fall through */ }
+      return null;
+    },
+    load: function () {
+      var b = this._backend();
+      if (!b) return this._memory.slice();
+      try { return JSON.parse(b.getItem(this.key) || "[]"); } catch (e) { return []; }
+    },
+    save: function (entries) {
+      var b = this._backend();
+      if (!b) { this._memory = entries.slice(); return; }
+      try { b.setItem(this.key, JSON.stringify(entries)); } catch (e) { /* storage full or blocked; log stays in memory */ this._memory = entries.slice(); }
+    },
+    add: function (entry) {
+      var entries = this.load();
+      entries.push(entry);
+      this.save(entries);
+      return entries;
+    }
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Browser wiring. Runs only when the page DOM is present.             */
+  /* ------------------------------------------------------------------ */
+  var WRS = {
+    SEGMENTS: SEGMENTS, SESSION_LENGTH: SESSION_LENGTH, PACER: PACER,
+    WEATHER_PRESETS: WEATHER_PRESETS,
+    segmentAt: segmentAt, pacerPhase: pacerPhase,
+    buildLogEntry: buildLogEntry,
+    exportLogAsJson: exportLogAsJson, exportLogAsText: exportLogAsText,
+    SagaEngine: SagaEngine, createDrone: createDrone, createHum: createHum,
+    NarrationStore: NarrationStore, VoiceRecorder: VoiceRecorder, LogStore: LogStore
+  };
+  if (typeof window !== "undefined") window.WRS = WRS;
+  if (typeof module !== "undefined" && module.exports) module.exports = WRS;
+
+  function initUI() {
+    var $ = function (id) { return document.getElementById(id); };
+    var setupScreen = $("screen-setup"), sessionScreen = $("screen-session"), afterScreen = $("screen-after");
+    var weatherInput = $("weatherInput"), presetsBox = $("presets");
+    var selectedWeather = WEATHER_PRESETS[3];
+
+    WEATHER_PRESETS.forEach(function (p) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "preset"; b.textContent = p;
+      b.setAttribute("aria-pressed", p === selectedWeather ? "true" : "false");
+      b.addEventListener("click", function () {
+        selectedWeather = p;
+        weatherInput.value = p;
+        Array.prototype.forEach.call(presetsBox.children, function (c) { c.setAttribute("aria-pressed", c === b ? "true" : "false"); });
+      });
+      presetsBox.appendChild(b);
+    });
+    weatherInput.value = selectedWeather;
+    weatherInput.addEventListener("input", function () {
+      selectedWeather = weatherInput.value.trim();
+      Array.prototype.forEach.call(presetsBox.children, function (c) { c.setAttribute("aria-pressed", "false"); });
+    });
+
+    var audioCtx = null, drone = null, hum = null, ownNarrationAudio = null;
+    var customNarration = null, muted = false, droneVolume = 0.5;
+    var engine = null, timerId = null, pendingEntry = null, recorder = null;
+
+    function show(screen) {
+      setupScreen.classList.add("hidden");
+      sessionScreen.classList.add("hidden");
+      afterScreen.classList.add("hidden");
+      screen.classList.remove("hidden");
+      window.scrollTo(0, 0);
+    }
+
+    function fmt(t) {
+      var m = Math.floor(t / 60), s = Math.floor(t % 60);
+      return m + ":" + (s < 10 ? "0" : "") + s;
+    }
+
+    function speak(text) {
+      if (customNarration) return; /* own recording carries the narration */
+      if (!("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        var u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.9;
+        window.speechSynthesis.speak(u);
+      } catch (e) { /* speech unavailable; the visual cues still run */ }
+    }
+
+    function renderLog() {
+      var entries = LogStore.load();
+      var list = $("logList");
+      if (!entries.length) { list.innerHTML = "<p class='small'>No sessions logged yet.</p>"; return; }
+      list.innerHTML = "";
+      entries.slice().reverse().forEach(function (e) {
+        var div = document.createElement("div");
+        div.className = "logEntry";
+        var d = new Date(e.date);
+        div.textContent = d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) +
+          "  " + (e.complete ? "complete" : "partial") + "  " + e.durationSeconds + "s" +
+          (e.weather ? "  weather: " + e.weather : "") +
+          (e.keywords.length ? "  keywords: " + e.keywords.join(", ") : "");
+        list.appendChild(div);
+      });
+    }
+
+    function download(filename, text, type) {
+      var blob = new Blob([text], { type: type || "text/plain" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    }
+
+    function stopAudio() {
+      if (timerId) { clearInterval(timerId); timerId = null; }
+      if (ownNarrationAudio) { ownNarrationAudio.pause(); ownNarrationAudio = null; }
+      if ("speechSynthesis" in window) { try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
+      if (hum) { hum.stop(); hum = null; }
+      if (drone) { drone.stop(); drone = null; }
+      if (audioCtx) { var ctx = audioCtx; audioCtx = null; setTimeout(function () { try { ctx.close(); } catch (e) { /* ignore */ } }, 2500); }
+    }
+
+    function applyPacer(phase, seg) {
+      var pacer = $("pacer"), label = $("pacerLabel");
+      if (!seg.paced) {
+        pacer.style.transform = "scale(1)";
+        label.textContent = "Breathe normally";
+        $("pacerHint").textContent = "Let the breath settle into its own rhythm.";
+        return;
+      }
+      if (phase.phase === "inhale") {
+        pacer.style.transform = "scale(" + (1 + 0.28 * phase.progress) + ")";
+        label.textContent = "Inhale";
+      } else {
+        pacer.style.transform = "scale(" + (1.28 - 0.28 * phase.progress) + ")";
+        label.textContent = "Exhale";
+      }
+      $("pacerHint").textContent = seg.hum && phase.phase === "exhale"
+        ? "Hum softly on this exhale, if it feels good."
+        : "Let the breath be small. Nothing here is forced.";
+    }
+
+    function handleEvent(ev) {
+      if (ev.type === "segment") {
+        $("segTitle").textContent = "Part " + ev.segment.id + " of 7: " + ev.segment.title;
+        $("segCue").textContent = ev.segment.cue;
+        $("humNote").textContent = ev.segment.hum ? "This part hums on the exhale." : "";
+        speak(ev.segment.title + ". " + ev.segment.cue);
+      } else if (ev.type === "tick") {
+        $("clock").textContent = fmt(ev.atSeconds) + " / 3:00";
+        applyPacer(ev.phase, ev.segment);
+        if (hum) hum.setOn(ev.segment.hum && ev.phase.phase === "exhale", 0.12);
+      } else if (ev.type === "pause") {
+        $("btnPause").textContent = "Resume";
+        if ("speechSynthesis" in window) { try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
+        if (ownNarrationAudio) ownNarrationAudio.pause();
+        if (hum) hum.setOn(false);
+      } else if (ev.type === "resume") {
+        $("btnPause").textContent = "Pause";
+        if (ownNarrationAudio) ownNarrationAudio.play().catch(function () { /* ignore */ });
+      } else if (ev.type === "early-exit" || ev.type === "finish") {
+        pendingEntry = ev.entry;
+        stopAudio();
+        $("afterTitle").textContent = ev.type === "finish" ? "The river settles" : "Ended early, gently";
+        $("afterText").textContent = ev.type === "finish"
+          ? "Breathing returns to its normal rhythm, carrying the ease of the river."
+          : "You ended at " + fmt(ev.atSeconds) + ". The partial session is still yours to keep, if you want it.";
+        $("afterStatus").textContent = "";
+        $("keywordsInput").value = "";
+        show(afterScreen);
+      }
+    }
+
+    function startSession() {
+      var weather = (weatherInput.value || "").trim() || selectedWeather || "";
+      try {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+        drone = createDrone(audioCtx, audioCtx.destination, muted ? 0 : droneVolume * 0.6);
+        hum = createHum(audioCtx, audioCtx.destination);
+      } catch (e) { audioCtx = null; drone = null; hum = null; }
+      engine = new SagaEngine({ onEvent: handleEvent });
+      $("weatherEcho").textContent = weather ? "Today's weather: " + weather : "";
+      $("btnPause").textContent = "Pause";
+      show(sessionScreen);
+      engine.start(weather);
+      if (customNarration) {
+        ownNarrationAudio = new Audio(URL.createObjectURL(customNarration));
+        ownNarrationAudio.play().catch(function () { /* playback blocked; cues still show */ });
+      }
+      timerId = setInterval(function () { if (engine) engine.tick(); }, 250);
+    }
+
+    $("btnStart").addEventListener("click", startSession);
+    $("btnPause").addEventListener("click", function () {
+      if (!engine) return;
+      if (engine.state === "running") engine.pause();
+      else if (engine.state === "paused") engine.resume();
+    });
+    $("btnEndEarly").addEventListener("click", function () {
+      if (engine && (engine.state === "running" || engine.state === "paused")) engine.endEarly();
+    });
+    $("droneVolume").addEventListener("input", function (e) {
+      droneVolume = e.target.value / 100;
+      if (drone && !muted) drone.setVolume(droneVolume * 0.6);
+    });
+    $("btnMute").addEventListener("click", function () {
+      muted = !muted;
+      $("btnMute").textContent = muted ? "Unmute drone" : "Mute drone";
+      if (drone) drone.setVolume(muted ? 0 : droneVolume * 0.6);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (sessionScreen.classList.contains("hidden")) return;
+      if (e.code === "Space" && engine) { e.preventDefault(); if (engine.state === "running") engine.pause(); else if (engine.state === "paused") engine.resume(); }
+      if ((e.key === "e" || e.key === "E") && engine) engine.endEarly();
+    });
+
+    recorder = new VoiceRecorder({
+      onSaved: function () {
+        NarrationStore.load().then(function (blob) {
+          customNarration = blob || null;
+          updateVoiceUI();
+        });
+      }
+    });
+    function updateVoiceUI() {
+      var hasCustom = !!customNarration;
+      $("voiceStatus").textContent = hasCustom
+        ? "Your own narration is in use for sessions. It plays back only for you, on this device."
+        : "Built-in voice is in use.";
+      $("btnDeleteVoice").classList.toggle("hidden", !hasCustom);
+      $("btnRecord").disabled = recorder.state === "recording";
+      $("btnStopRecord").classList.toggle("hidden", recorder.state !== "recording");
+    }
+    $("btnRecord").addEventListener("click", function () {
+      recorder.start().then(function (ok) {
+        if (!ok) $("voiceStatus").textContent = "Recording could not start. Microphone access was not granted or is not available in this browser.";
+        updateVoiceUI();
+      });
+    });
+    $("btnStopRecord").addEventListener("click", function () {
+      recorder.stop();
+      $("voiceStatus").textContent = "Saving your narration...";
+      updateVoiceUI();
+    });
+    $("btnDeleteVoice").addEventListener("click", function () {
+      NarrationStore.remove().then(function () {
+        customNarration = null;
+        updateVoiceUI();
+      });
+    });
+    NarrationStore.load().then(function (blob) {
+      customNarration = blob || null;
+      updateVoiceUI();
+    });
+
+    $("btnSaveEntry").addEventListener("click", function () {
+      if (!pendingEntry) return;
+      var words = $("keywordsInput").value.split(",").map(function (w) { return w.trim(); }).filter(Boolean).slice(0, 2);
+      pendingEntry.keywords = words;
+      LogStore.add(pendingEntry);
+      pendingEntry = null;
+      $("afterStatus").textContent = "Saved to your session log.";
+      renderLog();
+    });
+    $("btnSkipSave").addEventListener("click", function () {
+      pendingEntry = null;
+      $("afterStatus").textContent = "Not logged. Nothing was saved.";
+    });
+    $("btnAgain").addEventListener("click", function () { show(setupScreen); renderLog(); });
+    $("btnExportJson").addEventListener("click", function () {
+      download("whispering-river-saga-log.json", exportLogAsJson(LogStore.load()), "application/json");
+    });
+    $("btnExportText").addEventListener("click", function () {
+      download("whispering-river-saga-log.txt", exportLogAsText(LogStore.load()), "text/plain");
+    });
+
+    renderLog();
+    updateVoiceUI();
+  }
+
+  if (typeof document !== "undefined" && document.getElementById && document.getElementById("app")) {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initUI);
+    } else {
+      initUI();
+    }
+  }
+})();
+</script>
+</body>
+</html>
